@@ -2,16 +2,16 @@
 
 <img src="assets/logo.png" width="220">
 
-<h2>One for All: Generalist Foundation Model for<br>Cross-Sensor Skeleton Representation Learning</h2>
+<h2>[ICLR 2027] One for All: Generalist Foundation Model for<br>Cross-Sensor Skeleton Representation Learning</h2>
 
 <div>
-    <a href='https://jeonghyeokdo.github.io/' target='_blank'>Jeonghyeok Do</a><sup>1</sup>&nbsp;&nbsp;&nbsp;&nbsp;
-    <a href='https://therealchenyun.github.io/' target='_blank'>Yun Chen</a><sup>1</sup>&nbsp;&nbsp;&nbsp;&nbsp;
+    <a href='https://jeonghyeokdo.github.io/' target='_blank'>Jeonghyeok Do</a><sup>1*</sup>&nbsp;&nbsp;&nbsp;&nbsp;
+    <a href='https://therealchenyun.github.io/' target='_blank'>Yun Chen</a><sup>1*</sup>&nbsp;&nbsp;&nbsp;&nbsp;
     <a href='https://www.viclab.kaist.ac.kr' target='_blank'>Munchurl Kim</a><sup>1&dagger;</sup>
 </div>
 <br>
 <div>
-    <sup>&dagger;</sup>Corresponding author
+    <sup>*</sup>Equal contribution&nbsp;&nbsp;&nbsp;&nbsp;<sup>&dagger;</sup>Corresponding author
 </div>
 <div>
     <sup>1</sup>Korea Advanced Institute of Science and Technology, South Korea
@@ -22,6 +22,7 @@
         <a href="https://kaist-viclab.github.io/SOfA_site/" target='_blank'>
         <img src="https://img.shields.io/badge/🏠-Project%20Page-blue">
         </a>
+        <img src="https://img.shields.io/badge/2027-ICLR-brightgreen">
         <a href="https://arxiv.org/abs/2609.07078" target='_blank'>
         <img src="https://img.shields.io/badge/arXiv-2609.07078-b31b1b.svg">
         </a>
@@ -311,6 +312,7 @@ Code and pre-trained weights are **not yet public**. This repository will be pop
 
 ## News
 
+- **Dec 2026:** SOfA accepted to ICLR 2027. :tada:
 - **Sep 2026:** Project page released
 
 ---
@@ -318,11 +320,11 @@ Code and pre-trained weights are **not yet public**. This repository will be pop
 ## Reference
 
 ```BibTeX
-@article{do2026sofa,
+@inproceedings{do2027sofa,
   title={One for All: Generalist Foundation Model for Cross-Sensor Skeleton Representation Learning},
   author={Do, Jeonghyeok and Chen, Yun and Kim, Munchurl},
-  journal={arXiv preprint arXiv:2609.07078},
-  year={2026}
+  booktitle={International Conference on Learning Representations (ICLR)},
+  year={2027}
 }
 ```
 
