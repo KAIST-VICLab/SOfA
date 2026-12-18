@@ -22,9 +22,14 @@
         <a href="https://kaist-viclab.github.io/SOfA_site/" target='_blank'>
         <img src="https://img.shields.io/badge/🏠-Project%20Page-blue">
         </a>
+        <a href="https://openreview.net/forum?id=ZWMESywrna" target='_blank'>
         <img src="https://img.shields.io/badge/2027-ICLR-brightgreen">
+        </a>
         <a href="https://arxiv.org/abs/2609.07078" target='_blank'>
         <img src="https://img.shields.io/badge/arXiv-2609.07078-b31b1b.svg">
+        </a>
+        <a href="https://youtu.be/lxmV1Ckf55c" target='_blank'>
+        <img src="https://img.shields.io/badge/Presentation-%23FF0000.svg?logo=YouTube&logoColor=white">
         </a>
         <img src="https://img.shields.io/badge/🤗-Models%20Coming%20Soon-lightgrey">
         <img alt="GitHub Repo stars" src="https://img.shields.io/github/stars/KAIST-VICLab/SOfA">
