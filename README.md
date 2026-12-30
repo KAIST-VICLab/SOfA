@@ -410,6 +410,23 @@ Some counts differ from the dataset table above, which follows the paper. A few 
 the scripts write 56,578 sequences for NTU-60 and 113,945 for NTU-120, and the X-View\* test split has 13,540 instead of
 13,568 sequences. The label files of PKU-MMD II list 6,952 action instances of 41 classes.
 
+### Inspecting NTU-60 X-View* composition
+
+After preparing both NTU datasets, you can independently inspect the split using their annotation files alone:
+
+```bash
+python preprocess/audit_ntu_xview.py --data-root data
+python preprocess/audit_ntu_xview.py --data-root data --csv xview_groups.csv
+```
+
+The script verifies sequence IDs and split masks against the protocol, reports the excluded and retained counts,
+and optionally exports a new CSV with a flag for whether each test sequence's performer ID and setup ID occurs
+in the valid NTU-120 pre-training subset. It also counts setup/action combinations with both performer groups
+within setups absent from pre-training, for optional stratified evaluation using per-sequence predictions.
+These diagnostics describe the local annotation files; they do not establish the contents of a historical
+checkpoint. The performer ID is a field in the recording name and does not identify all people in multi-person
+clips. The evaluation and pre-training loaders are unchanged.
+
 ---
 
 ## Pre-training
