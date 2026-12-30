@@ -1,0 +1,15 @@
+# SOfA-L: 24 layers, D = 1024, 16 heads. The other settings are those of sofa.yaml.
+encoder:
+  embed_dim: 1024
+  depth: 24
+  num_heads: 16
+
+head:
+  bottleneck_dim: 384
+  num_prototypes: 131072
+
+optim:
+  batch_size: 1024
+  epochs: 200
+  iterations_per_epoch: 1875  # as many sequences per epoch as SOfA
+  activation_checkpointing: true  # about 50 GiB on each of 8 GPUs, instead of about 250 GiB (estimates)

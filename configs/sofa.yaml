@@ -1,0 +1,60 @@
+# SOfA: 8 layers, D = 256, 8 heads
+encoder:
+  embed_dim: 256         # D
+  depth: 8
+  num_heads: 8
+  mlp_ratio: 4.0
+  patch_frames: 8        # P_T, with P_J = 1
+  num_slots: 5           # J_c
+  num_registers: 4
+
+head:                    # h_Cano and h_DINO
+  hidden_dim: 2048
+  bottleneck_dim: 256
+  num_prototypes: 65536  # K
+
+loss:
+  dino_weight: 1.0       # lambda
+  koleo_weight: 0.1
+
+data:
+  root: data
+  corpus: [ntu120, pku_mmd, etri_act, etri_livinglab, msr_action3d, nw_ucla, ut_kinect]
+  workers_per_gpu: 10
+
+views:
+  augmentation:
+    p: 0.5               # spatial flip, scaling and rotation, each
+    axis_dropout_p: 0.5
+  global_views:          # two per sequence
+    frames: 64           # T
+    scale: [0.5, 1.0]
+    mask_ratio: 0.9      # always applied to the student, for L_Cano
+    noise: [[0.01, 1.0], [0.05, 0.1]]   # jitter of each view: standard deviation (m), probability
+  local_views:           # `count` views per global view, for L_DINO only
+    crops:
+      - {frames: 32, scale: [0.35, 0.7], count: 2}
+      - {frames: 16, scale: [0.15, 0.4], count: 4}
+      - {frames: 8, scale: [0.05, 0.2], count: 2}
+    mask_p: 0.5          # joint-wise masking, with a ratio drawn from mask_ratio
+    mask_ratio: [0.5, 0.9]
+    noise: [0.01, 0.5]
+
+optim:
+  batch_size: 1536       # sum over all GPUs
+  epochs: 120
+  iterations_per_epoch: 1250
+  warmup_epochs: 20
+  base_lr: 2.0e-4        # multiplied by sqrt(batch_size / 1024)
+  min_lr: 1.0e-6
+  patch_embed_lr_scale: 0.2
+  frozen_prototype_epochs: 1
+  weight_decay: [0.04, 0.2]
+  clip_grad: 3.0
+  precision: fp16
+  activation_checkpointing: false  # true: less memory, because the blocks are recomputed in the backward pass
+
+teacher:
+  momentum: [0.994, 1.0]  # tau
+  temperature: [0.04, 0.07]
+  temperature_warmup_epochs: 30

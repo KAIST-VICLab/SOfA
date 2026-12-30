@@ -1,0 +1,5 @@
+torch>=2.6
+numpy
+omegaconf
+pandas                         # preprocess/etri.py
+transformers[sentencepiece]    # T5 features of new joint names

@@ -31,7 +31,9 @@
         <a href="https://youtu.be/lxmV1Ckf55c" target='_blank'>
         <img src="https://img.shields.io/badge/Presentation-%23FF0000.svg?logo=YouTube&logoColor=white">
         </a>
-        <img src="https://img.shields.io/badge/🤗-Models%20Coming%20Soon-lightgrey">
+        <a href="https://huggingface.co/JeonghyeokDo/SOfA" target='_blank'>
+        <img src="https://img.shields.io/badge/🤗-Models-yellow">
+        </a>
         <img alt="GitHub Repo stars" src="https://img.shields.io/github/stars/KAIST-VICLab/SOfA">
     </h4>
 </div>
@@ -39,11 +41,10 @@
 
 ---
 
-> **Note** — Code and pre-trained weights will be released in this repository soon.
-> The [project page](https://kaist-viclab.github.io/SOfA_site/) carries the full set of results
-> in the meantime.
+This repository is the official implementation of **"One for All: Generalist Foundation Model for Cross-Sensor
+Skeleton Representation Learning"**.
 
-**SOfA (Skeleton One for All)** is the *first* **sensor-unified** generalist foundation model for skeleton
+**SOfA (Skeleton One for All)** is a **sensor-unified** generalist foundation model for skeleton
 representation learning. A single encoder ingests skeletons from any 3D sensor — regardless of joint count,
 indexing protocol, or topology — and emits one standardized representation.
 
@@ -53,7 +54,7 @@ indexing protocol, or topology — and emits one standardized representation.
   sensor sequences enter only as a *condition* and dynamically fill the slots via masked self-attention.
 * 🔤 **Semantic Joint Embedding (SJE).** Rigid absolute positional embeddings are replaced by text-encoder
   features built from joint *names*, so anatomically identical joints share a latent identity across sensors.
-* ⚡ **6.59× cheaper inference.** 4.30 GFLOPs vs. 28.32 for MAE-based SSL baselines, while *improving* accuracy.
+* ⚡ **6.59× cheaper inference.** The 8-layer SOfA needs 4.30 GFLOPs vs. 28.32 for MAE-based SSL baselines, with *higher* accuracy on PKU-MMD (65.4% vs. 56.2% for GFP).
 * 🌍 **Ten datasets, one coordinate frame.** Standardized into a shared hip-centered metric frame; eight are used for pre-training and the two 15-joint sets are held out as unseen.
 
 ---
@@ -92,22 +93,24 @@ representation `W = [w_cls | W_c]` reaches downstream tasks.
 
 | Structural barrier | Symptom | SOfA's answer |
 | --- | --- | --- |
-| **Joint index misalignment** | The same index means different anatomy across sensors — or a zero-padded slot | **SJE** — encode the joint *name* (`"A human skeleton joint of the {Left Wrist}"`) with a pre-trained T5 text encoder |
+| **Joint index misalignment** | The same index means different anatomy across sensors — or a zero-padded slot | **SJE** — encode the joint *name* (`"A human skeleton joint of the left wrist, connecting the forearm and the hand."`) with a pre-trained T5 text encoder |
 | **Joint count discrepancy** | Fixed topologies cannot batch 15-, 20- and 25-joint skeletons together | **CJS** — a fixed-size set of learnable slots filled by masked self-attention, with padded joints masked to −∞ |
 
 ---
 
 ## Method
 
-* **Encoder** — ViT with 8 layers, `D = 256`, 8 heads (**SOfA-L**: 12 layers, `D = 384`, 12 heads), plus 4 register
-  tokens.
+* **Encoder** — ViT with 8 layers, `D = 256`, 8 heads (**SOfA-L**: 24 layers, `D = 1024`, 16 heads), plus 4
+  register tokens.
 * **Input** — `T = 64` frames, patch size `(P_T, P_J) = (8, 1)`, zero-padded to `J_max = 25`.
 * **Slots** — `J_c = 5` canonical slots, replicated along the time axis; 1D temporal RoPE inside attention.
-* **Heads** — two 3-layer MLPs (`h_Cano`, `h_DINO`), hidden 2,048 / bottleneck 256, `K = 65,536` prototypes.
+* **Heads** — two 3-layer MLPs (`h_Cano`, `h_DINO`), hidden 2,048 / bottleneck 256, `K = 65,536` prototypes
+  (**SOfA-L**: bottleneck 384, `K = 131,072`).
 * **Objectives** — canonical slot reconstruction + DINO distillation, with KoLeo regularization (weight 0.1) and
   Sinkhorn–Knopp prototype-assignment regularization.
 * **Schedule** — 120 epochs, AdamW, base LR `2e-4`, 20-epoch warmup, cosine decay to `1e-6`, EMA momentum
-  0.994 → 1, batch 1,536 across 8× NVIDIA RTX A6000.
+  0.994 → 1, batch 1,536 across 8× NVIDIA RTX A6000 (**SOfA-L**: 200 epochs with batch 1,024, which needs about
+  50 GiB on each of 8 GPUs, see [Pre-training](#pre-training)).
 * **Augmentation & masking** — rotation, scaling, spatial flip, axis dropout (`p = 0.5` each); joint-wise masking
   as augmentation (`p = 0.5`) and a **90% masking ratio** for the canonical reconstruction objective.
 
@@ -130,6 +133,9 @@ vertical body axis aligned to *y* and coordinates in meters.
 | UT-Kinect | Kinect v1 | 20 | 10 | 199 | Pre-train & Downstream |
 | SBU-Inter | Custom Tracker 1 | 15 | 8 | 282 | **Unseen (OOD)** |
 | Florence | Custom Tracker 2 | 15 | 9 | 215 | **Unseen (OOD)** |
+
+NTU-60 is part of NTU-120, so the NTU sequences of the pre-training corpus come from NTU-120 only (see
+[Evaluation protocol](#evaluation-protocol)).
 
 ![datasets](assets/datasets.png)
 
@@ -165,19 +171,19 @@ SOfA uses a **single unified representation** across all of them.
 | HSP | CVPR'25 | 80.7 | 88.0 | 71.0 | 73.2 | 48.9 |
 | USDRL | AAAI'25 | 85.2 | 91.7 | 76.6 | 78.1 | 54.4 |
 | GFP | ICCV'25 | 85.9 | 92.0 | 79.1 | 80.3 | 56.2 |
-| AMR | CVPR'26 | **87.4** | <ins>92.3</ins> | **81.1** | <ins>81.9</ins> | 60.3 |
+| AMR | CVPR'26 | **87.4** | 92.3 | **81.1** | <ins>81.9</ins> | 60.3 |
 | *Sensor-Unified Representation* | | | | | | |
 | **SOfA (Ours)** | – | 85.7 | 92.1\* | 79.2 | 80.4 | <ins>65.4</ins> |
-| **SOfA-L (Ours)** | – | <ins>87.0</ins> | **92.6**\* | 79.5 | **82.0** | **67.1** |
+| **SOfA-L (Ours)** | – | <ins>87.0</ins> | 92.6\* | 79.5 | **82.0** | **66.2** |
 
 **Bold** = best, <ins>underline</ins> = second best. \* X-View<sup>\*</sup> is the leakage-free subset
-(see [Evaluation protocol](#evaluation-protocol)).
+(see [Evaluation protocol](#evaluation-protocol)). It is a different test set than X-View, so this column is not ranked.
 
-On **PKU-MMD**, SOfA-L beats the previous best specialist (AMR, 60.3%) by **+6.8%-point**. Data-rich benchmarks
+On **PKU-MMD**, SOfA-L beats the previous best specialist (AMR, 60.3%) by **+5.9%-point**. Data-rich benchmarks
 let specialists saturate by overfitting to sample volume; the smaller PKU-MMD limits isolated models, and SOfA
 closes the gap by transferring skeletal priors learned across the whole corpus.
 
-### Seen benchmarks with other joint counts
+### Other seen benchmarks
 
 | ETRI-Act (25-joint) | Top-1 | | NW-UCLA (20-joint) | Top-1 |
 | --- | :---: | --- | --- | :---: |
@@ -192,7 +198,7 @@ closes the gap by transferring skeletal priors learned across the whole corpus.
 | FSA-CNN | 90.6 | | | |
 | **SOfA (un-supervised)** | 87.9 | | **SOfA (sensor-unified)** | **92.9** |
 
-NW-UCLA is reached with **the exact same weights** as the 25-joint results above.
+NW-UCLA is reached with **the exact same weights** as the 25-joint results of SOfA above.
 
 ### Generalization to unseen 15-joint sensors
 
@@ -228,7 +234,7 @@ of fully-supervised models trained end-to-end on these datasets with full label 
 | GFP | 30 × 25 | 4.18 | 28.32 | 56.2 |
 | *Sensor-Unified* | | | | |
 | **SOfA** | 8 × (25+5) | 8.60 | **4.30** | 65.4 |
-| **SOfA-L** | 8 × (25+5) | 14.90 | 7.45 | **67.1** |
+| **SOfA-L** | 8 × (25+5) | – | – | **66.2** |
 
 ### Other downstream tasks
 
@@ -236,8 +242,10 @@ of fully-supervised models trained end-to-end on these datasets with full label 
 | --- | :---: | :---: | --- | --- | :---: | :---: |
 | MAMP | 66.0 | 68.7 | | HiCo | 68.3 | 84.8 |
 | S-JEPA | 67.5 | 69.1 | | MAMP | 62.0 | 70.0 |
-| GFP | **71.8** | <ins>72.9</ins> | | GFP | <ins>70.9</ins> | **87.1** |
-| **SOfA** | <ins>71.6</ins> | **74.2**\* | | **SOfA** | **72.1** | <ins>86.8</ins>\* |
+| GFP | **71.8** | 72.9 | | GFP | <ins>70.9</ins> | 87.1 |
+| **SOfA** | <ins>71.6</ins> | 74.2\* | | **SOfA** | **72.1** | 86.8\* |
+
+The X-View columns are not ranked, because X-View\* is a different test set than X-View.
 
 | MSR-Action3D (20-joint) | Top-1 | | UT-Kinect (20-joint) | Top-1 |
 | --- | :---: | --- | --- | :---: |
@@ -255,8 +263,8 @@ of fully-supervised models trained end-to-end on these datasets with full label 
 | ✗ | ✓ | 76.4 | 71.4 | 52.3 | 86.7 | 91.0 |
 | **✓** | **✓** | **85.7** | **79.2** | **65.4** | **92.9** | **97.0** |
 
-Removing **CJS** costs 8.48% on average — without it, every sensor protocol is squeezed through a single class
-token. Removing **SJE** collapses NW-UCLA from 92.9% to 72.3%: roughly 90% of the corpus is 25-joint Kinect-v2
+Removing **CJS** costs 8.48%-point on average — without it, every sensor protocol is squeezed through a single class
+token. Removing **SJE** collapses NW-UCLA from 92.9% to 72.3%: most of the corpus is 25-joint Kinect-v2
 data, so without a semantic anchor the network biases toward that indexing.
 
 | Slots `J_c` | NTU-60 | NTU-120 | PKU-MMD | NW-UCLA | UT-Kinect | Inference GFLOPs |
@@ -268,6 +276,8 @@ data, so without a semantic anchor the network biases toward that indexing.
 
 ![cjs](assets/cjs_tsne.jpg)
 
+*The Kinect v1 labels of the figure (v1-0 to v1-19) use another joint numbering than `sofa/skeletons.py`.*
+
 The five slots autonomously converge toward the semantic centers of distinct anatomical clusters — the torso and
 the four limbs. If CJS were a generic compression bottleneck its optimal size would be arbitrary; instead
 performance peaks at exactly five, matching the five major regions of the human body.
@@ -278,7 +288,7 @@ performance peaks at exactly five, matching the five major regions of the human 
 | --- | :---: | :---: | :---: | :---: | :---: |
 | SOfA | 85.7 | 92.1\* | 79.2 | 80.4 | 65.4 |
 | SOfA (`J = 30`) | 85.5 | 91.9\* | 79.0 | 80.1 | 65.6 |
-| **SOfA-L** | **87.0** | **92.6**\* | **79.5** | **82.0** | **67.1** |
+| **SOfA-L** | **87.0** | **92.6**\* | **79.5** | **82.0** | **66.2** |
 
 Zero-padding to `J_max = 25` is a batching convenience, **not an architectural ceiling**. The `J = 30` row runs an
 extended synthetic topology built by interpolating joint pairs and describing them to SJE in text
@@ -291,8 +301,9 @@ extended synthetic topology built by interpolating joint pairs and describing th
 SOfA pre-trains one encoder on a combined corpus, so NTU-60 / NTU-120 need care: NTU-120 contains every NTU-60
 sequence.
 
-* **Pre-training corpus** — NTU-120 only, keeping just the sequences assigned to training by **both** protocols
-  (X-Sub ∩ X-Set): **25,053 sequences, 22% of NTU-120**.
+* **Pre-training corpus** — its only NTU data are the NTU-120 sequences assigned to training by **both** protocols
+  (X-Sub ∩ X-Set): **25,053 sequences, 22% of NTU-120**. In this code, the other pre-training datasets contribute only
+  their training splits, listed in [Data preparation](#data-preparation).
 * **Directly usable test sets** — NTU-120 X-Sub, NTU-120 X-Set, NTU-60 X-Sub (NTU-60 and NTU-120 share the same
   X-Sub assignment for the original 40 subjects).
 * **NTU-60 X-View\*** — X-View splits by camera ID while X-Set splits by setup ID, so some official X-View test
@@ -304,19 +315,178 @@ sequence.
 
 ## Code release
 
-Code and pre-trained weights are **not yet public**. This repository will be populated with:
-
-- [ ] Pre-training code and configs for the unified ten-dataset corpus
-- [ ] Unified preprocessing scripts for all ten datasets
-- [ ] Linear / semi-supervised / retrieval evaluation
-- [ ] SOfA and SOfA-L pre-trained encoder weights
-
-⭐ Star or watch this repository to be notified when it lands.
+- ✅ Pre-training code and configurations of SOfA and SOfA-L
+- ✅ Preprocessing scripts for all ten datasets
+- ✅ Linear evaluation
+- ✅ Pre-trained SOfA-L encoder
 
 ---
 
+## Installation
+
+```bash
+git clone https://github.com/KAIST-VICLab/SOfA.git
+cd SOfA
+pip install -r requirements.txt
+```
+
+The code requires Python ≥ 3.10 and PyTorch ≥ 2.6.
+
+---
+
+## Pre-trained encoder
+
+We release the encoder of SOfA-L:
+
+```bash
+hf download JeonghyeokDo/SOfA sofa_l.pth --local-dir weights
+```
+
+| File | Layers | `D` | Heads | Parameters | Iterations |
+| --- | :---: | :---: | :---: | ---: | ---: |
+| `sofa_l.pth` | 24 | 1024 | 16 | 303.56 M | 375,000 |
+
+The only NTU data in its pre-training are the X-Sub ∩ X-Set sequences of NTU-120 (see
+[Evaluation protocol](#evaluation-protocol)). SBU-Inter and Florence were excluded. It was trained for 200 epochs, as in
+[`configs/sofa_l.yaml`](configs/sofa_l.yaml), but with an earlier version of this code in which some other settings were
+different.
+
+It is the model of the SOfA-L rows above. The results labeled SOfA are those of the 8-layer model, which has no released
+weights. [`configs/sofa.yaml`](configs/sofa.yaml) trains it (see [Pre-training](#pre-training)).
+
+Run from the repository root:
+
+```python
+import torch
+from sofa.models import load_encoder, readout
+
+encoder = load_encoder("weights/sofa_l.pth")
+
+# Joint coordinates [B, T, J, 3] in meters. The y-axis points up and the hips of the first frame are at the origin.
+x = torch.randn(2, 64, 20, 3)
+with torch.no_grad():
+    w_cls, w_c = encoder(x, sensor="kinect_v1")   # class token [2, 1024], canonical slots [2, 8, 5, 1024]
+features = readout(w_cls, w_c)                    # [2, 2048], Eq. 8
+```
+
+`sensor` is `kinect_v2` (25 joints), `kinect_v1` (20), `florence` (15) or `sbu` (15). The joint orders are listed in
+[`sofa/skeletons.py`](sofa/skeletons.py). Any other joint layout works through the names of its joints:
+
+```python
+from sofa.models import JointTextEncoder
+
+joint_text = JointTextEncoder()(["pelvis", "left hip", "right hip", "left knee", "right knee"])  # T5, one name per joint
+w_cls, w_c = encoder(torch.randn(2, 64, 5, 3), joint_text=joint_text)
+```
+
+---
+
+## Data preparation
+
+Each script in [`preprocess/`](preprocess) converts one dataset to meters, centers it on the hips of the first frame,
+removes invalid sequences and writes `data/<dataset>/`. The docstring of a script describes the expected files.
+
+| Dataset | Script | Evaluation protocols |
+| --- | --- | --- |
+| `ntu60`, `ntu120` | `ntu.py` | `xsub`, `xview` (X-View\*) / `xsub`, `xset` |
+| `pku_mmd` | `pku_mmd.py` | `xsub` |
+| `etri_act`, `etri_livinglab` | `etri.py` | `xsub`: every third subject is a test subject |
+| `msr_action3d` | `msr_action3d.py` | `xsub`: odd subjects for training, even subjects for testing |
+| `nw_ucla` | `nw_ucla.py` | `xview`: cameras 1 and 2 for training, camera 3 for testing |
+| `ut_kinect` | `ut_kinect.py` | `xsub`: subjects 1–5 for training, subjects 6–10 for testing |
+| `sbu_inter` (unseen) | `sbu_inter.py` | `fold1`–`fold5`: official 5-fold cross-validation |
+| `florence` (unseen) | `florence.py` | `fold1`–`fold10`: leave one actor out |
+
+```bash
+python preprocess/ntu.py --dataset ntu120 --npz NTU120_CSub.npz --names ntu120/statistics/skes_available_name.txt
+python preprocess/etri.py --dataset etri_act --source ETRI-Activity3D
+```
+
+Every dataset stores a mask of the sequences that belong to the pre-training corpus. It is the training split of the
+protocol in the table. For NTU-60 and NTU-120, it is the intersection X-Sub ∩ X-Set of NTU-120, and for the two unseen
+datasets, it is empty. The pre-training loader reads only these sequences, and the test splits exclude them.
+
+Some counts differ from the dataset table above, which follows the paper. A few NTU sequences have no skeleton data, so
+the scripts write 56,578 sequences for NTU-60 and 113,945 for NTU-120, and the X-View\* test split has 13,540 instead of
+13,568 sequences. The label files of PKU-MMD II list 6,952 action instances of 41 classes.
+
+---
+
+## Pre-training
+
+```bash
+torchrun --standalone --nproc_per_node=8 scripts/pretrain.py --config configs/sofa.yaml --output outputs/sofa
+torchrun --standalone --nproc_per_node=8 scripts/pretrain.py --config configs/sofa_l.yaml --output outputs/sofa_l
+```
+
+The configurations use these settings:
+
+| Setting | SOfA | SOfA-L |
+| --- | --- | --- |
+| Encoder | 8 layers, `D = 256`, 8 heads | 24 layers, `D = 1024`, 16 heads |
+| Heads | bottleneck 256, `K = 65,536` | bottleneck 384, `K = 131,072` |
+| Batch size (all GPUs) | 1,536 | 1,024 |
+| Schedule | 120 epochs of 1,250 iterations, 20 warm-up epochs | 200 epochs of 1,875 iterations, 20 warm-up epochs |
+| Optimizer | AdamW, base learning rate 2 × 10<sup>-4</sup> · √(batch size / 1,024), cosine decay to 10<sup>-6</sup> | same |
+| Teacher | EMA momentum 0.994 → 1, Sinkhorn–Knopp | same |
+| Student masking | 90% of the patch tokens in both global views, for `L_Cano` | same |
+| Augmentation | flip, scaling, rotation and axis dropout, each with `p = 0.5` | same |
+
+- As in DINOv2, the student also sees shorter local views (32, 16 and 8 frames) that only contribute to `L_DINO`.
+  Joint-wise masking is applied to them with `p = 0.5`.
+- Settings can be changed on the command line, e.g. `data.root=/data/skeletons optim.precision=bf16`. The batch size
+  stays the same for any number of GPUs.
+- `optim.activation_checkpointing=true` lowers the GPU memory at the cost of longer iterations. It is the default for
+  SOfA-L, which needs about 50 GiB on each of 8 GPUs with it and about 250 GiB without it. SOfA needs about 18 GiB with
+  it and about 43 GiB without it. These numbers are estimates from the tensor sizes. PyTorch needs a few GiB more, so
+  SOfA may not fit on 48 GB GPUs without it. If the memory is not enough, use more GPUs or a smaller
+  `optim.batch_size`; the learning rate follows the batch size.
+- The output folder receives the teacher encoder every 12,500 iterations (`encoder_<iteration>.pth`, for
+  `load_encoder`). An interrupted run continues from `checkpoint.pth`.
+
+---
+
+## Linear evaluation
+
+```bash
+torchrun --standalone --nproc_per_node=4 scripts/linear_probe.py \
+    --checkpoint weights/sofa_l.pth --dataset ntu60 --protocol xsub
+
+# cross-validation
+python scripts/linear_probe.py --checkpoint weights/sofa_l.pth --dataset sbu_inter \
+    --protocol fold1 fold2 fold3 fold4 fold5
+```
+
+The frozen encoder is read out with Eq. 8, and the features of the people in a sequence are summed. One linear
+classifier per learning rate is trained with SGD for 20,000 iterations. The script reports the test accuracy of all of
+them and of the best one. `--readout cls` and `--readout slots` select a single part of the readout.
+
+---
+
+## Repository structure
+
+```
+sofa/
+├── skeletons.py           joint names, bones and limbs of each sensor
+├── losses.py              L_Cano, L_DINO, KoLeo and Sinkhorn–Knopp
+├── distributed.py         process group of torchrun
+├── models/
+│   ├── encoder.py         SOfAEncoder: Canonical Joint Slots and Semantic Joint Embedding
+│   ├── layers.py          Transformer block, masked self-attention with temporal RoPE
+│   ├── heads.py           canonical head and DINO head
+│   ├── sofa.py            SOfA: student, teacher and L_total
+│   └── text_encoder.py    T5 features of the joint names
+├── data/                  datasets, augmentation, views and masks
+└── engine/                pre-training step and linear evaluation
+configs/                   SOfA and SOfA-L
+preprocess/                scripts for the ten datasets
+scripts/                   pretrain.py, linear_probe.py, embed_joint_names.py
+```
+
+---
 ## News
 
+- **Dec 2026:** Code and the pre-trained SOfA-L encoder are released.
 - **Dec 2026:** SOfA accepted to ICLR 2027. :tada:
 - **Sep 2026:** Project page released
 
@@ -349,5 +519,9 @@ Our prior work on skeleton representation learning, [SLiM](https://github.com/KA
 This work builds on ideas from [DINOv2](https://github.com/facebookresearch/dinov2),
 [MM-DiT](https://arxiv.org/abs/2403.03206) and [T5](https://github.com/google-research/text-to-text-transfer-transformer).
 We thank the authors of the ten public skeleton datasets that make a unified corpus possible.
+
+## License
+
+The code is released under the [Apache License 2.0](LICENSE), inherited from DINOv2. The datasets remain under their own licenses.
 
 ---
